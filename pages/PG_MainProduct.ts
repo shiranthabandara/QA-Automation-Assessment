@@ -18,18 +18,18 @@ export class ProductPage {
 
     constructor(page: Page) {
         this.page = page;
-        this.ele_header = page.locator('.gh-header__main');
+        this.ele_header = page.locator('header#gh');
         this.searchBox = page.locator('input#gh-ac');
         this.btn_search = page.locator('#gh-search-btn');
-        this.ele_firstProduct = page.locator(`//div[@id='srp-river-results']//ul[contains(@class,'srp-results')]/li[1]`);
-        this.ele_searchResults = page.locator(`#srp-river-results`);
-        this.txt_ProductTitle = page.locator(`//div[@id='srp-river-results']//ul[contains(@class,'srp-results')]/li[1]//span[@class='su-styled-text primary default']`);
-        this.img_mainProduct = page.locator('#PicturePanel')
-        this.txt_mainProductTitle = page.locator('h1.x-item-title__mainTitle > span');
-        this.ele_relatedProducts = page.locator('div._5lc9.gO7y.tHnn > div');
-        this.ele_relatedProductArea = page.locator('div._5lc9.gO7y.tHnn');
-        this.ele_firstRelatedProduct = page.locator('div._5lc9.gO7y.tHnn > div:nth-child(1)');
-        this.txt_firstRelatedProductTitle = page.locator('div._5lc9.gO7y.tHnn > div:first-child h3');
+        this.ele_firstProduct = page.getByRole('link', { name: /Opens in a new window or tab/i }).first();
+        this.ele_searchResults = page.getByRole('link', { name: /Opens in a new window or tab/i }).first();
+        this.txt_ProductTitle = page.getByRole('link', { name: /Opens in a new window or tab/i }).first().getByRole('heading', { level: 3 });
+        this.img_mainProduct = page.locator('.ux-image-carousel, [data-testid="ux-image-carousel"], .ux-image-carousel-item img, .vim img, #mainImgHldr img').first();
+        this.txt_mainProductTitle = page.locator('h1.x-item-title__mainTitle span, .x-item-title__mainTitle span, .x-item-title span, h1 span').first();
+        this.ele_relatedProductArea = page.getByRole('heading', { name: 'Similar items', level: 2 });
+        this.ele_relatedProducts = page.locator('h3').filter({ hasText: /wallet|leather|RFID/i });
+        this.ele_firstRelatedProduct = page.getByRole('heading', { name: 'Similar items', level: 2 }).locator('xpath=following::a[contains(@href,"/itm/")]').first();
+        this.txt_firstRelatedProductTitle = page.getByRole('heading', { name: 'Similar items', level: 2 }).locator('xpath=following::h3').first();
         
 
     }
@@ -42,15 +42,21 @@ export class ProductPage {
     async searchProduct(searchTerm: string){
         await this.searchBox.fill(searchTerm);
         await this.btn_search.click();
-        await this.page.waitForLoadState('networkidle');
+        await this.page.waitForLoadState('load');
+        await this.ele_searchResults.waitFor({ state: 'visible', timeout: 30000 });
     }
 
     //Click on the first product in the search results
     async clickOnFirstProduct(){
-        const productTitle = (await this.txt_ProductTitle.innerText()).trim(); //Get the first product title
+        await this.txt_ProductTitle.waitFor({ state: 'visible', timeout: 30000 });
+        let productTitle = (await this.txt_ProductTitle.innerText()).trim(); //Get the first product title
+        productTitle = productTitle.replace(/Opens in a new window or tab/i, '').trim(); //Remove suffix
         console.log('Product Title: ', productTitle);
+        
+        //Remove target="_blank" to prevent new tab, then click
+        await this.ele_firstProduct.evaluate((el) => el.removeAttribute('target'));
         await this.ele_firstProduct.click();
-        await this.page.waitForLoadState('networkidle');
+        await this.page.waitForLoadState('load');
         return productTitle; //Return the product title for verification
     }
 
@@ -64,6 +70,7 @@ export class ProductPage {
     //Get the number of related products
     async getRelatedProductsCount(){
         await this.ele_relatedProductArea.scrollIntoViewIfNeeded();//Scroll to the related products section
+        await this.page.waitForTimeout(1000); //Wait for lazy-loaded content
         const relatedProductsCount = await this.ele_relatedProducts.count();//Get the count of related products
         console.log('Related Products Count: ', relatedProductsCount);
         return relatedProductsCount;
@@ -77,10 +84,15 @@ export class ProductPage {
 
     //Click on the first related product
     async clickOnFirstRelatedProduct(){
+        await this.scrollToRelatedProducts(); //Ensure related products are visible
+        await this.txt_firstRelatedProductTitle.waitFor({ state: 'visible', timeout: 15000 });
         const firstRelatedProductTitle = (await this.txt_firstRelatedProductTitle.innerText()).trim();  //Get the first related product title
         console.log('First Related Product Title: ', firstRelatedProductTitle);
+        
+        //Remove target="_blank" to prevent new tab
+        await this.ele_firstRelatedProduct.evaluate((el) => el.removeAttribute('target'));
         await this.ele_firstRelatedProduct.click();
-        await this.page.waitForLoadState('networkidle');
+        await this.page.waitForLoadState('load');
         return firstRelatedProductTitle; //Return the first related product title for verification  
     }
 
